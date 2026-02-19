@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinApple Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+}
+
+body{
+background:linear-gradient(135deg,#f5f7fa,#e4ecf5);
+min-height:100vh;
+padding:20px;
+}
+
+.app{
+max-width:1100px;
+margin:auto;
+}
+
+h1{
+margin-bottom:25px;
+font-weight:600;
+}
+
+.dashboard{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+gap:18px;
+margin-bottom:25px;
+}
+
+.card{
+background:rgba(255,255,255,0.7);
+backdrop-filter:blur(20px);
+border-radius:22px;
+padding:22px;
+box-shadow:0 10px 30px rgba(0,0,0,0.08);
+transition:0.3s;
+}
+
+.card:hover{
+transform:translateY(-4px);
+}
+
+.card h3{
+font-size:13px;
+color:#666;
+}
+
+.card p{
+font-size:22px;
+font-weight:600;
+margin-top:8px;
+}
+
+.form{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+gap:12px;
+margin-top:15px;
+}
+
+input,select{
+padding:12px;
+border-radius:14px;
+border:none;
+background:#f0f3f8;
+outline:none;
+}
+
+button{
+padding:12px;
+border-radius:14px;
+border:none;
+background:#111;
+color:white;
+cursor:pointer;
+}
+
+.transactions{
+max-height:200px;
+overflow:auto;
+margin-top:15px;
+}
+
+.tx{
+display:flex;
+justify-content:space-between;
+padding:12px;
+background:rgba(255,255,255,0.8);
+border-radius:14px;
+margin:6px 0;
+}
+
+.tx span:last-child{
+cursor:pointer;
+color:#ff3b30;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<h1>💰 FinApple Tracker</h1>
+
+<div class="dashboard">
+<div class="card"><h3>Total Income</h3><p id="income">0</p></div>
+<div class="card"><h3>Rikshaw</h3><p id="rikshaw">0</p></div>
+<div class="card"><h3>Food</h3><p id="food">0</p></div>
+<div class="card"><h3>Other</h3><p id="other">0</p></div>
+<div class="card"><h3>Total Savings</h3><p id="savingsAmount">0</p></div>
+<div class="card"><h3>Net Balance</h3><p id="balance">0</p></div>
+</div>
+
+<div class="card">
+<h3>Add Transaction</h3>
+<div class="form">
+<input type="date" id="date">
+
+<select id="type">
+<option value="income">Income</option>
+<option value="expense">Expense</option>
+<option value="saving">Saving</option>
+</select>
+
+<select id="category">
+<option value="Rikshaw">Rikshaw</option>
+<option value="Food">Food</option>
+<option value="Other">Other</option>
+</select>
+
+<input type="number" id="amount" placeholder="Amount">
+<button onclick="addTransaction()">Add</button>
+</div>
+</div>
+
+<div class="card">
+<h3>Recent Transactions</h3>
+<div class="transactions" id="list"></div>
+</div>
+
+<div class="card">
+<canvas id="chart"></canvas>
+</div>
+
+</div>
+
+<script>
+
+let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+
+function save(){
+localStorage.setItem("transactions", JSON.stringify(transactions));
+}
+
+function addTransaction(){
+let date = document.getElementById("date").value;
+let type = document.getElementById("type").value;
+let category = document.getElementById("category").value;
+let amount = parseFloat(document.getElementById("amount").value);
+
+if(!date || !amount) return;
+
+transactions.push({id:Date.now(), date, type, category, amount});
+save();
+render();
+}
+
+function deleteTx(id){
+transactions = transactions.filter(t => t.id !== id);
+save();
+render();
+}
+
+function render(){
+let income = 0;
+let rikshaw = 0;
+let food = 0;
+let other = 0;
+let saving = 0;
+
+let list = document.getElementById("list");
+list.innerHTML = "";
+
+transactions.forEach(t=>{
+
+if(t.type === "income") income += t.amount;
+
+if(t.type === "expense"){
+if(t.category === "Rikshaw") rikshaw += t.amount;
+else if(t.category === "Food") food += t.amount;
+else other += t.amount;
+}
+
+if(t.type === "saving") saving += t.amount;
+
+let div = document.createElement("div");
+div.className = "tx";
+div.innerHTML = `
+<span>${t.type.toUpperCase()} • ${t.amount}</span>
+<span onclick="deleteTx(${t.id})">✕</span>
+`;
+list.appendChild(div);
+});
+
+let totalExpense = rikshaw + food + other;
+let balance = income - totalExpense - saving;
+
+document.getElementById("income").innerText = income;
+document.getElementById("rikshaw").innerText = rikshaw;
+document.getElementById("food").innerText = food;
+document.getElementById("other").innerText = other;
+document.getElementById("savingsAmount").innerText = saving;
+document.getElementById("balance").innerText = balance;
+
+drawChart(rikshaw, food, other, saving);
+}
+
+function drawChart(rikshaw, food, other, saving){
+if(window.myChart) window.myChart.destroy();
+
+let ctx = document.getElementById("chart");
+
+window.myChart = new Chart(ctx,{
+type:"doughnut",
+data:{
+labels:["Rikshaw","Food","Other","Savings"],
+datasets:[{
+data:[rikshaw, food, other, saving],
+backgroundColor:["#007aff","#34c759","#ff9500","#5856d6"],
+borderWidth:0
+}]
+},
+options:{
+cutout:"70%",
+plugins:{legend:{position:"bottom"}}
+}
+});
+}
+
+render();
+
+</script>
+
+</body>
+</html>
